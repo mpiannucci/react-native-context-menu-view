@@ -17,6 +17,7 @@ import android.view.GestureDetector;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
+import android.view.SubMenu;
 import android.view.View;
 import android.view.ContextMenu;
 
@@ -216,10 +217,14 @@ public class ContextMenuView extends ReactViewGroup implements View.OnCreateCont
             spannableTitle.setSpan(new CustomTypefaceSpan("", customFont), 0, title.length(), Spanned.SPAN_EXCLUSIVE_INCLUSIVE);
         }
 
-        Menu parentMenu = menu.addSubMenu(spannableTitle);
+        // Pass `i` as the order so the submenu sorts into the same position as the flat items
+        // (which are added with order `i`); addSubMenu(title) alone defaults to order 0.
+        SubMenu parentMenu = menu.addSubMenu(Menu.NONE, Menu.NONE, i, spannableTitle);
 
         @Nullable Drawable icon = getResourceWithName(getContext(), action.getString("icon"));
-        menu.getItem(i).setIcon(icon);  // set icon to current item.
+        // Set the icon on the submenu's own representative item; menu.getItem(i) indexes by list
+        // position (post-sort), which is a different item.
+        parentMenu.getItem().setIcon(icon);
 
         for (int j = 0; j < childActions.size(); j++) {
             createContextMenuAction(parentMenu, childActions.getMap(j), j, i);
