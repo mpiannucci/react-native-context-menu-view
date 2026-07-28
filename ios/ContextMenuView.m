@@ -17,6 +17,8 @@
 
 @implementation ContextMenuView {
   BOOL _cancelled;
+  UIContextMenuConfiguration *_displayedConfiguration;
+  UIView *_scrimView;
   UIView *_customView;
 }
 
@@ -91,6 +93,15 @@
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator API_AVAILABLE(ios(13.0)) {
   _cancelled = true;
+  _displayedConfiguration = configuration;
+
+  // The tap dismissing the menu is also delivered to the app window and presses whatever
+  // it lands on; consume all touches while the menu (in its own window above) is up.
+  if (_scrimView == nil) {
+    _scrimView = [[UIView alloc] initWithFrame:self.window.bounds];
+    _scrimView.backgroundColor = UIColor.clearColor;
+    [self.window addSubview:_scrimView];
+  }
 }
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willPerformPreviewActionForMenuWithConfiguration:(nonnull UIContextMenuConfiguration *)configuration animator:(nonnull id<UIContextMenuInteractionCommitAnimating>)animator API_AVAILABLE(ios(13.0)) {
@@ -100,6 +111,15 @@
 }
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willEndForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator API_AVAILABLE(ios(13.0)) {
+  // The dropdown-tap and long-press interactions share this delegate, and the one that
+  // never displayed also ends here while the menu is still open. Only the displayed
+  // configuration's end is a real dismissal.
+  if (configuration != _displayedConfiguration) {
+    return;
+  }
+  _displayedConfiguration = nil;
+  [_scrimView removeFromSuperview];
+  _scrimView = nil;
   if (_cancelled && self.onCancel) {
     self.onCancel(@{});
   }
@@ -156,6 +176,16 @@
     }
     
     return previewParams;
+}
+
+- (void)didMoveToWindow {
+  [super didMoveToWindow];
+
+  // Unmounting while a menu is open would otherwise leak the scrim on the window.
+  if (self.window == nil) {
+    [_scrimView removeFromSuperview];
+    _scrimView = nil;
+  }
 }
 
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration API_AVAILABLE(ios(13.0)) {
