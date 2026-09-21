@@ -159,10 +159,16 @@
 }
 
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration API_AVAILABLE(ios(13.0)) {
-    UIPreviewTarget* previewTarget = [[UIPreviewTarget alloc] initWithContainer:self center:self.reactSubviews.firstObject.center];
-    
-    
-    return [[UITargetedPreview alloc] initWithView:self.reactSubviews.firstObject
+    UIView *hostView = self.reactSubviews.firstObject;
+
+    if (!hostView.window) {
+        // The view is no longer available; it was unmounted.
+        return nil;
+    }
+
+    UIPreviewTarget* previewTarget = [[UIPreviewTarget alloc] initWithContainer:self center:hostView.center];
+
+    return [[UITargetedPreview alloc] initWithView:hostView
                                         parameters:[self getPreviewParams]
                                             target:previewTarget];
 }
