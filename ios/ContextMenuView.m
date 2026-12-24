@@ -159,10 +159,34 @@
 }
 
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration API_AVAILABLE(ios(13.0)) {
-    UIPreviewTarget* previewTarget = [[UIPreviewTarget alloc] initWithContainer:self center:self.reactSubviews.firstObject.center];
+    UIView *hostView = self.reactSubviews.firstObject;
     
+    if (!hostView.window) {
+        // The view is no longer available; it was unmounted.
+        return nil;
+    }
     
-    return [[UITargetedPreview alloc] initWithView:self.reactSubviews.firstObject
+    // Inside self the lifted view would be clipped by ancestors such as a ScrollView.
+    UIView *container = self.window;
+    if (@available(iOS 14.0, *)) {
+        if (self.showsMenuAsPrimaryAction) {
+            // With the window as the container, the view disappears while a dropdown opens.
+            container = self;
+        }
+    }
+    
+    UIView *superview = hostView.superview;
+    CGPoint center = [superview convertPoint:hostView.center toView:container];
+    
+    // Keep the scale and rotation of the ancestors between the view and the container.
+    CGPoint origin = [superview convertPoint:CGPointZero toView:container];
+    CGPoint x = [superview convertPoint:CGPointMake(1, 0) toView:container];
+    CGPoint y = [superview convertPoint:CGPointMake(0, 1) toView:container];
+    CGAffineTransform transform = CGAffineTransformMake(x.x - origin.x, x.y - origin.y, y.x - origin.x, y.y - origin.y, 0, 0);
+    
+    UIPreviewTarget* previewTarget = [[UIPreviewTarget alloc] initWithContainer:container center:center transform:transform];
+    
+    return [[UITargetedPreview alloc] initWithView:hostView
                                         parameters:[self getPreviewParams]
                                             target:previewTarget];
 }
@@ -175,6 +199,7 @@
         return nil;
     }
     
+    // Not the window here: a screen opened from the menu would appear under the closing view.
     UIPreviewTarget* previewTarget = [[UIPreviewTarget alloc] initWithContainer:self center:hostView.center];
     
     return [[UITargetedPreview alloc] initWithView:hostView
